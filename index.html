@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Admin | Dashboard</title>
+    <style>
+        /* ستايل الهاكر (أسود وأخضر) */
+        body { background-color: #050505; color: #00ff41; font-family: 'Courier New', monospace; display: flex; justify-content: center; min-height: 100vh; padding: 20px; margin: 0; }
+        .container { width: 100%; max-width: 450px; }
+        .card { background: #0d0d0d; padding: 25px; border-radius: 5px; border: 1px solid #00ff41; box-shadow: 0 0 10px rgba(0, 255, 65, 0.2); margin-bottom: 20px; }
+        .hidden { display: none !important; }
+        .navbar { display: flex; gap: 5px; margin-bottom: 20px; }
+        .navbar button { flex: 1; padding: 10px; border: 1px solid #00ff41; background: #000; color: #00ff41; cursor: pointer; transition: 0.3s; font-size: 12px; }
+        .navbar button:hover { background: #00ff41; color: #000; }
+        input, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #00ff41; background: #000; color: #00ff41; box-sizing: border-box; }
+        .main-btn { width: 100%; padding: 12px; background: #00ff41; color: #000; border: none; cursor: pointer; font-weight: bold; }
+        .logout-btn { border-color: #ff4141 !important; color: #ff4141 !important; }
+        .item-card { background: #1a1a1a; padding: 12px; margin-bottom: 8px; border-right: 3px solid #00ff41; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <section id="login-section">
+        <div class="card">
+            <h2>دخول النظام</h2>
+            <input type="email" id="email" placeholder="البريد الإلكتروني">
+            <input type="password" id="password" placeholder="كلمة المرور">
+            <button id="login-btn" class="main-btn">تسجيل الدخول</button>
+            <p id="error-msg" style="color: #ff4141;"></p>
+        </div>
+    </section>
+
+    <section id="app-section" class="hidden">
+        <nav class="navbar">
+            <button onclick="showPage('tasks-page')">✅ المهام</button>
+            <button onclick="showPage('notes-page')">📝 ملاحظات</button>
+            <button id="admin-nav" class="hidden" onclick="showPage('admin-page')">🛡️ المدير</button>
+            <button id="logout-btn" class="logout-btn">خروج</button>
+        </nav>
+
+        <div id="tasks-page" class="page">
+            <div class="card">
+                <h3>إدارة المهام</h3>
+                <input type="time" id="task-time">
+                <input type="text" id="task-text" placeholder="ما هي المهمة؟">
+                <button class="main-btn" onclick="saveTask()">إضافة</button>
+                <div id="tasks-container"></div>
+            </div>
+        </div>
+
+        <div id="notes-page" class="page hidden">
+            <div class="card">
+                <h3>الملاحظات</h3>
+                <textarea id="note-text" placeholder="اكتب ملاحظتك..."></textarea>
+                <button class="main-btn" onclick="saveNote()">حفظ</button>
+                <div id="notes-container"></div>
+            </div>
+        </div>
+
+        <div id="admin-page" class="page hidden">
+            <div class="card">
+                <h3>🛡️ لوحة المدير</h3>
+                <div id="admin-container"></div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB3RLHqcIWgzSmilgEu4itkPFtEiGA6PEg",
+      authDomain: "bbss-13063.firebaseapp.com",
+      projectId: "bbss-13063",
+      storageBucket: "bbss-13063.firebasestorage.app",
+      messagingSenderId: "350423721077",
+      appId: "1:350423721077:web:f54c1456555e0b9a44043c"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // تسجيل الدخول
+    document.getElementById('login-btn').addEventListener('click', async () => {
+        const email = document.getElementById('email').value;
+        const pass = document.getElementById('password').value;
+        try {
+            await signInWithEmailAndPassword(auth, email, pass);
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('app-section').classList.remove('hidden');
+            
+            if (email === "com.con.s123@gmail.com") {
+                document.getElementById('admin-nav').classList.remove('hidden');
+                loadAdminData();
+            }
+            loadData();
+        } catch (e) { document.getElementById('error-msg').innerText = "خطأ في بيانات الدخول."; }
+    });
+
+    // زر الخروج المضمون
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+        try {
+            await signOut(auth);
+            location.reload(); 
+        } catch (e) { alert("خطأ في الخروج: " + e.message); }
+    });
+
+    window.showPage = (id) => {
+        document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    };
+
+    window.saveTask = async () => {
+        const time = document.getElementById('task-time').value;
+        const task = document.getElementById('task-text').value;
+        if(time && task) await addDoc(collection(db, "tasks"), { time, task, email: auth.currentUser.email });
+    };
+
+    window.saveNote = async () => {
+        const text = document.getElementById('note-text').value;
+        if(text) await addDoc(collection(db, "notes"), { text, email: auth.currentUser.email });
+    };
+
+    function loadData() {
+        onSnapshot(collection(db, "tasks"), (snap) => {
+            const c = document.getElementById('tasks-container');
+            c.innerHTML = "";
+            snap.forEach(d => c.innerHTML += `<div class="item-card">${d.data().time} - ${d.data().task}</div>`);
+        });
+    }
+
+    function loadAdminData() {
+        onSnapshot(collection(db, "notes"), (snap) => {
+            const c = document.getElementById('admin-container');
+            c.innerHTML = "<h4>ملاحظات المستخدمين:</h4>";
+            snap.forEach(d => c.innerHTML += `<div class="item-card"><strong>${d.data().email}:</strong> ${d.data().text}</div>`);
+        });
+    }
+</script>
+</body>
+</html>
